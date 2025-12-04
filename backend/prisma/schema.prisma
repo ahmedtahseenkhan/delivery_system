@@ -1,0 +1,124 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ServiceType {
+  NORMAL
+  EXPRESS
+  RETURN
+  EXCHANGE
+  INTERNATIONAL
+  REFUND
+}
+
+
+model Status {
+  id           String        @id @default(cuid())
+  code         String        @unique
+  name         String
+  description  String?
+  sortOrder    Int           @default(0)
+  serviceTypes ServiceType[]
+  isActive     Boolean       @default(true)
+  metadata     Json?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  orders             Order[]
+  transitionLogsFrom TransitionLog[] @relation("LogFrom")
+  transitionLogsTo   TransitionLog[] @relation("LogTo")
+
+  @@index([sortOrder])
+}
+
+
+model Rule {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  fromStatus  String   // Can be "any" for wildcard
+  toStatus    String   // Can be "any" for wildcard
+  priority    Int      @default(0)
+  isActive    Boolean  @default(true)
+  conditions  Json?    // ConditionGroup structure
+  actions     Json     // Action[] structure
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([fromStatus, toStatus])
+  @@index([priority])
+  @@index([isActive])
+}
+
+
+model Order {
+  id                  String      @id @default(cuid())
+  reference           String      @unique
+  serviceType         ServiceType
+  statusId            String
+  branchId            String
+  isPaid              Boolean     @default(false)
+  codAmount           Decimal?    @db.Decimal(12, 2)
+  runsheetId          String?
+  isRunsheetConfirmed Boolean     @default(false)
+  customerName        String?
+  customerPhone       String?
+  destination         String?
+  metadata            Json?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  status         Status          @relation(fields: [statusId], references: [id])
+  transitionLogs TransitionLog[]
+
+  @@index([statusId])
+  @@index([reference])
+  @@index([branchId])
+}
+
+model TransitionLog {
+  id           String   @id @default(cuid())
+  orderId      String
+  fromStatusId String?
+  toStatusId   String
+  userId       String?
+  role         String?
+  success      Boolean  @default(true)
+  message      String?
+  context      Json?
+  createdAt    DateTime @default(now())
+
+  order      Order   @relation(fields: [orderId], references: [id])
+  fromStatus Status? @relation("LogFrom", fields: [fromStatusId], references: [id])
+  toStatus   Status  @relation("LogTo", fields: [toStatusId], references: [id])
+
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String?  @unique
+  passwordHash String
+  firstName    String?
+  lastName     String?
+  isActive     Boolean  @default(true)
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([email])
+}
+
