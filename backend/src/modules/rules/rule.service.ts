@@ -7,12 +7,20 @@ export class RuleService {
      * List all rules with optional filtering
      */
     async listRules(filters?: {
+        tableName?: string;
+        fieldName?: string;
         fromStatus?: string;
         toStatus?: string;
         isActive?: boolean;
     }) {
         const where: Prisma.RuleWhereInput = {};
 
+        if (filters?.tableName) {
+            where.tableName = filters.tableName;
+        }
+        if (filters?.fieldName) {
+            where.fieldName = filters.fieldName;
+        }
         if (filters?.fromStatus) {
             where.fromStatus = filters.fromStatus;
         }
@@ -49,6 +57,8 @@ export class RuleService {
             data: {
                 name: payload.name,
                 description: payload.description,
+                tableName: payload.tableName ?? 'Order',
+                fieldName: payload.fieldName ?? 'status',
                 fromStatus: payload.fromStatus,
                 toStatus: payload.toStatus,
                 priority: payload.priority ?? 0,
@@ -67,6 +77,8 @@ export class RuleService {
 
         if (payload.name !== undefined) updateData.name = payload.name;
         if (payload.description !== undefined) updateData.description = payload.description;
+        if (payload.tableName !== undefined) updateData.tableName = payload.tableName;
+        if (payload.fieldName !== undefined) updateData.fieldName = payload.fieldName;
         if (payload.fromStatus !== undefined) updateData.fromStatus = payload.fromStatus;
         if (payload.toStatus !== undefined) updateData.toStatus = payload.toStatus;
         if (payload.priority !== undefined) updateData.priority = payload.priority;
@@ -92,9 +104,16 @@ export class RuleService {
     /**
      * Get rules matching a specific transition
      */
-    async getRulesForTransition(fromStatus: string, toStatus: string) {
+    async getRulesForTransition(
+        fromStatus: string,
+        toStatus: string,
+        tableName: string = 'Order',
+        fieldName: string = 'status'
+    ) {
         return prisma.rule.findMany({
             where: {
+                tableName,
+                fieldName,
                 isActive: true,
                 OR: [
                     // Exact match

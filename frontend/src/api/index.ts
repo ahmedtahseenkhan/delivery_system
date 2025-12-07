@@ -83,7 +83,7 @@ export const scanOrder = async (barcode: string, serviceType: ServiceType) => {
 };
 
 export const scannerTransition = async (
-  params: { orderId: string; transitionId: string; notes?: string },
+  params: { orderId: string; toStatusCode: string; notes?: string; inputs?: Record<string, any> },
   serviceType: ServiceType,
 ) => {
   const { data } = await api.post('/scanner/transition', params, withUserHeaders(serviceType));

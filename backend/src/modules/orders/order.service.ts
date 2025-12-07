@@ -37,6 +37,13 @@ export class OrderService {
     });
   }
 
+  async findByBarcode(barcode: string) {
+    return prisma.order.findUnique({
+      where: { reference: barcode },
+      include: { status: true },
+    });
+  }
+
   private async resolveInitialStatus(serviceType: ServiceType) {
     const status = await prisma.status.findFirst({
       where: {

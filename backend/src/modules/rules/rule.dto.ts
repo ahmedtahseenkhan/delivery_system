@@ -23,6 +23,8 @@ export const ActionSchema = z.object({
 export const CreateRuleSchema = z.object({
     name: z.string().min(1).max(255),
     description: z.string().max(1000).optional(),
+    tableName: z.string().min(1).default('Order'),
+    fieldName: z.string().min(1).default('status'),
     fromStatus: z.string().min(1),
     toStatus: z.string().min(1),
     priority: z.number().int().nonnegative().default(0),

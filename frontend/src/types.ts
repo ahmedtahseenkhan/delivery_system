@@ -3,6 +3,8 @@ export type ServiceType = 'NORMAL' | 'EXPRESS' | 'RETURN' | 'EXCHANGE' | 'INTERN
 export type RuleOperator = 'equals' | 'not_equals' | 'greater_than' | 'less_than' | 'contains';
 export type LogicalOp = 'AND' | 'OR';
 
+export type PermissionModule = 'ORDERS' | 'REPORTS' | 'WORKFLOW' | 'USERS';
+
 export interface Condition {
   leftOperand: string;
   operator: RuleOperator;
@@ -23,12 +25,15 @@ export interface Rule {
   id: string;
   name: string;
   description?: string | null;
+  tableName: string;
+  fieldName: string;
   fromStatus: string;
   toStatus: string;
   priority: number;
   isActive: boolean;
   conditions?: ConditionGroup | null;
   actions: { actions: Action[] };
+  allowedRoleIds?: string[];
   createdAt: string;
   updatedAt: string;
 }
@@ -36,12 +41,15 @@ export interface Rule {
 export interface CreateRuleInput {
   name: string;
   description?: string;
+  tableName?: string;
+  fieldName?: string;
   fromStatus: string;
   toStatus: string;
   priority?: number;
   isActive?: boolean;
   conditions?: ConditionGroup;
   actions: Action[];
+  allowedRoleIds?: string[];
 }
 
 export interface Status {
@@ -52,6 +60,26 @@ export interface Status {
   sortOrder: number;
   serviceTypes: ServiceType[];
   isActive: boolean;
+}
+
+export interface StatusTransition {
+  id: string;
+  fromStatusId: string;
+  toStatusId: string;
+  sortOrder: number;
+  isActive: boolean;
+  serviceTypes: ServiceType[];
+}
+
+export interface TransitionEvaluation {
+  transition: {
+    id: string;
+    fromStatusId?: string;
+    toStatusId: string;
+  };
+  nextStatus: Status;
+  allowed: boolean;
+  blockingRules: string[];
 }
 
 export interface OrderSummary {
@@ -96,6 +124,51 @@ export interface OrderInput {
   codAmount?: number;
 }
 
+export interface Branch {
+  id: string;
+  name: string;
+  location?: string | null;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Department {
+  id: string;
+  name: string;
+  branchId?: string | null;
+  isGlobal: boolean;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RolePermission {
+  id: string;
+  roleId: string;
+  module: PermissionModule;
+  canRead: boolean;
+  canWrite: boolean;
+  canExecute: boolean;
+}
+
+export interface Role {
+  id: string;
+  name: string;
+  description?: string | null;
+  departmentId: string;
+  permissions?: RolePermission[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserRole {
+  id: string;
+  userId: string;
+  roleId: string;
+  role: Role;
+}
+
 export interface UserRecord {
   id: string;
   email: string;
@@ -103,11 +176,24 @@ export interface UserRecord {
   firstName?: string | null;
   lastName?: string | null;
   isActive: boolean;
+  branchId?: string | null;
+  departmentId?: string | null;
+  roles?: UserRole[];
+}
+
+export interface UserInput {
+  email: string;
+  username?: string;
+  firstName?: string;
+  lastName?: string;
+  branchId?: string;
+  departmentId?: string;
+  roleIds?: string[];
 }
 
 export interface AuthResponse {
   user: UserRecord;
-  token: string | null;
+  token: string;
 }
 
 export interface EngineResult {
@@ -117,3 +203,4 @@ export interface EngineResult {
   actions?: Action[];
   executed?: any[];
 }
+

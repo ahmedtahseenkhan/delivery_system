@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { prisma } from '../../lib/prisma';
 import { verifyPassword } from '../../utils/password';
+import { generateToken } from '../../middleware/auth.middleware';
 import { z } from 'zod';
 
 const LoginSchema = z.object({
@@ -38,10 +39,13 @@ export const login = async (req: Request, res: Response) => {
     return;
   }
 
+  // Generate JWT token
+  const token = generateToken(user.id);
+
   const { passwordHash, ...publicUser } = user;
   res.json({
     user: publicUser,
-    token: null,
+    token,
   });
 };
 

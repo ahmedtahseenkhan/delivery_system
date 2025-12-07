@@ -5,6 +5,11 @@ import engineRouter from '../modules/engine/engine.router';
 import scannerRouter from '../modules/scanner/scanner.router';
 import orderRouter from '../modules/orders/order.router';
 import authRouter from '../modules/auth/auth.router';
+import branchRouter from '../modules/branches/branch.router';
+import departmentRouter from '../modules/departments/department.router';
+import roleRouter from '../modules/roles/role.router';
+import userRouter from '../modules/users/user.router';
+import inputOptionsRouter from '../modules/input-options/inputOptions.router';
 import { asyncHandler } from '../utils/asyncHandler';
 import { statusService } from '../modules/status/status.service';
 import { ServiceType } from '@prisma/client';
@@ -17,6 +22,11 @@ router.use('/engine', engineRouter);
 router.use('/scanner', scannerRouter);
 router.use('/orders', orderRouter);
 router.use('/auth', authRouter);
+router.use('/branches', branchRouter);
+router.use('/departments', departmentRouter);
+router.use('/roles', roleRouter);
+router.use('/users', userRouter);
+router.use('/input-options', inputOptionsRouter);
 
 router.get(
   '/flow/:serviceType',

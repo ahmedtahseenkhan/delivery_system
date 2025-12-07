@@ -16,8 +16,13 @@ import { DefaultFunctionRegistry, DefaultActionExecutor } from '../../services/r
 
 // Create a Prisma-backed rule loader
 class PrismaRuleLoader {
-    async loadRules(params: { fromStatus: string; toStatus: string }): Promise<Rule[]> {
-        const dbRules = await ruleService.getRulesForTransition(params.fromStatus, params.toStatus);
+    async loadRules(params: { fromStatus: string; toStatus: string; tableName?: string; fieldName?: string }): Promise<Rule[]> {
+        const dbRules = await ruleService.getRulesForTransition(
+            params.fromStatus,
+            params.toStatus,
+            params.tableName || 'Order',
+            params.fieldName || 'status'
+        );
 
         return dbRules.map((dbRule) => ({
             id: dbRule.id,

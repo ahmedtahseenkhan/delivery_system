@@ -9,13 +9,23 @@ export const api = axios.create({
   },
 });
 
+// Add request interceptor to include auth token
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('auth_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
 export const withUserHeaders = (serviceType: string = 'NORMAL') => ({
   headers: {
-    'x-user-id': 'admin',
-    'x-user-role': 'operations_manager',
-    'x-branch-id': 'DXB-HQ',
     'x-service-type': serviceType,
-    'x-user-tags': 'scanner,hub',
   },
 });
 

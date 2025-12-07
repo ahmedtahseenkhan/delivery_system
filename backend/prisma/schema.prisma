@@ -32,30 +32,53 @@ model Status {
   serviceTypes ServiceType[]
   isActive     Boolean       @default(true)
   metadata     Json?
+  tableName    String        @default("Order") // Discriminator for generic status usage
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
   orders             Order[]
   transitionLogsFrom TransitionLog[] @relation("LogFrom")
   transitionLogsTo   TransitionLog[] @relation("LogTo")
+  reasons            StatusReason[]
 
   @@index([sortOrder])
+  @@index([tableName])
 }
 
-
-model Rule {
+model StatusReason {
   id          String   @id @default(cuid())
+  code        String
   name        String
   description String?
-  fromStatus  String   // Can be "any" for wildcard
-  toStatus    String   // Can be "any" for wildcard
-  priority    Int      @default(0)
+  statusId    String
   isActive    Boolean  @default(true)
-  conditions  Json?    // ConditionGroup structure
-  actions     Json     // Action[] structure
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  status Status @relation(fields: [statusId], references: [id])
+
+  @@unique([statusId, code])
+  @@index([statusId])
+}
+
+model Rule {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  tableName      String   @default("Order")
+  fieldName      String   @default("status")
+  fromStatus     String   // Can be "any" for wildcard
+  toStatus       String   // Can be "any" for wildcard
+  priority       Int      @default(0)
+  isActive       Boolean  @default(true)
+  allowedRoleIds String[] @default([]) // Empty array means all authenticated users allowed
+  conditions     Json?    // ConditionGroup structure
+  actions        Json     // Action[] structure
+  inputFields    Json?    // InputField[] structure for dynamic input collection
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([tableName, fieldName])
   @@index([fromStatus, toStatus])
   @@index([priority])
   @@index([isActive])
@@ -63,21 +86,27 @@ model Rule {
 
 
 model Order {
-  id                  String      @id @default(cuid())
-  reference           String      @unique
+  id                  String           @id @default(cuid())
+  reference           String           @unique
   serviceType         ServiceType
   statusId            String
   branchId            String
-  isPaid              Boolean     @default(false)
-  codAmount           Decimal?    @db.Decimal(12, 2)
+  isPaid              Boolean          @default(false)
   runsheetId          String?
-  isRunsheetConfirmed Boolean     @default(false)
+  isRunsheetConfirmed Boolean          @default(false)
+  codAmount           String?
   customerName        String?
   customerPhone       String?
   destination         String?
+  assignedDriverId    String?
+  assignedDriver      User?            @relation("AssignedOrders", fields: [assignedDriverId], references: [id])
+  currentBranchId     String?
+  currentBranch       Branch?          @relation("CurrentOrders", fields: [currentBranchId], references: [id])
+  destinationBranchId String?
+  destinationBranch   Branch?          @relation("DestinationOrders", fields: [destinationBranchId], references: [id])
   metadata            Json?
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
 
   status         Status          @relation(fields: [statusId], references: [id])
   transitionLogs TransitionLog[]
@@ -89,7 +118,10 @@ model Order {
 
 model TransitionLog {
   id           String   @id @default(cuid())
-  orderId      String
+  tableName    String   @default("Order")
+  fieldName    String   @default("status")
+  orderId      String   // Kept for backward compatibility/relation
+  entityId     String   @default("") // Generic ID for non-Order entities
   fromStatusId String?
   toStatusId   String
   userId       String?
@@ -104,7 +136,77 @@ model TransitionLog {
   toStatus   Status  @relation("LogTo", fields: [toStatusId], references: [id])
 
   @@index([orderId])
+  @@index([entityId])
+  @@index([tableName, fieldName])
   @@index([createdAt])
+}
+
+enum PermissionModule {
+  ORDERS
+  REPORTS
+  WORKFLOW
+  USERS
+}
+
+model Branch {
+  id          String       @id @default(cuid())
+  name        String       @unique
+  location    String?
+  metadata    Json?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  departments      Department[]
+  users            User[]
+  currentOrders    Order[]      @relation("CurrentOrders")
+  destinationOrders Order[]     @relation("DestinationOrders")
+
+  @@index([name])
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  branchId  String?
+  isGlobal  Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  roles  Role[]
+  users  User[]
+
+  @@index([branchId])
+}
+
+model Role {
+  id           String   @id @default(cuid())
+  name         String   @unique
+  description  String?
+  departmentId String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department  Department       @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  userRoles   UserRole[]
+
+  @@index([departmentId])
+}
+
+model RolePermission {
+  id         String           @id @default(cuid())
+  roleId     String
+  module     PermissionModule
+  canRead    Boolean          @default(true)
+  canWrite   Boolean          @default(false)
+  canExecute Boolean          @default(false)
+
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, module])
+  @@index([roleId])
 }
 
 model User {
@@ -114,11 +216,33 @@ model User {
   passwordHash String
   firstName    String?
   lastName     String?
+  branchId     String?
+  departmentId String?
   isActive     Boolean  @default(true)
   metadata     Json?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  branch     Branch?     @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  roles      UserRole[]
+  assignedOrders Order[] @relation("AssignedOrders")
+
   @@index([email])
+  @@index([branchId])
+  @@index([departmentId])
+}
+
+model UserRole {
+  id     String @id @default(cuid())
+  userId String
+  roleId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@index([userId])
 }
 
